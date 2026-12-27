@@ -1,6 +1,7 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#040919"><title>星海ドリフト | Stellar Drift</title>
 <meta name="description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><link rel="canonical" href="https://skc-s.github.io/stellar-drift/"><meta property="og:type" content="website"><meta property="og:site_name" content="星海ドリフト"><meta property="og:title" content="星海ドリフト | Stellar Drift"><meta property="og:description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><meta property="og:url" content="https://skc-s.github.io/stellar-drift/"><meta property="og:image" content="https://skc-s.github.io/stellar-drift/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="ja_JP"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="星海ドリフト | Stellar Drift"><meta name="twitter:description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><meta name="twitter:image" content="https://skc-s.github.io/stellar-drift/og.png"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png"><link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="星海ドリフト">
+
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--ice:#86edff;--stroke:rgba(196,226,255,.25);--plate:rgba(6,15,33,.58);--pad:clamp(20px,3.3vw,62px);--y:clamp(24px,4.7vh,58px);--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
@@ -219,6 +220,7 @@ input{border-radius:12px;padding:14px 9px;background:#081022;border:1px solid va
 @media(min-width:430px) and (max-width:550px){
  #modal header{flex-direction:row-reverse;justify-content:flex-end;gap:7px;padding-left:11px}
 }
+
 
 #storeLink{position:fixed;z-index:6;left:calc(var(--pad) + env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 132px);display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--plate);border:1px solid var(--stroke);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#cfedff;font-size:11px;letter-spacing:.08em;text-decoration:none;transition:opacity .3s}#storeLink svg{width:14px;height:14px}#storeLink:focus-visible{outline:2px solid var(--ice);outline-offset:3px}.clean #storeLink{opacity:0;visibility:hidden;pointer-events:none}@media(min-width:551px){#storeLink{top:calc(var(--y) + env(safe-area-inset-top) + 70px)}}</style></head>
 <body>
@@ -848,7 +850,8 @@ function makeGround(gl){
   gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
   const loc={};for(const k of ['eye','orient','display','info','sun','pass','atlas'])loc[k]=gl.getUniformLocation(program,k);
   let last=-1,ox=0,oz=0,sea=0,amp=0;
-  function draw(w,h,yaw,pitch,x,z,alt,seed,kind,t,quality,day){
+  // All flag sampling goes through the same atlas and origin as terrain rendering.
+  function prepare(seed,kind){
     if(seed*10+kind!==last){
       last=seed*10+kind;
       sea=kind===0?.514:kind===1?.473:kind===2||kind===5?.12:kind===4?.469:.488;
@@ -861,14 +864,69 @@ function makeGround(gl){
         if(score>best){best=score;ox=a;oz=b}
       }
     }
+  }
+  function height(x,z){
+    return Math.max(0,(sample(x+ox,z+oz)-sea)*amp);
+  }
+  function eyeAt(x,z,alt){
     x=((x+ox)%16384+16384)%16384;z=((z+oz)%16384+16384)%16384;
     const ground=Math.max(0,(sample(x,z)-sea)*amp);
     let skirt=0;
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)skirt+=Math.max(0,(sample(x+i*34,z+j*34)-sea)*amp);
     const rise=skirt/9-ground;
-    const eyeY=ground+Math.max(12,alt)+.5*(Math.sqrt(rise*rise+25)+rise)-2.5;
+    return ground+Math.max(12,alt)+.5*(Math.sqrt(rise*rise+25)+rise)-2.5;
 
+  }
+  const view={};
+  // Interpolate the rendered triangle, including the clipmap's transition
+  // region. A 2x2 group has stationary corners; odd vertices move toward
+  // those corners exactly as in the vertex shader. Use reusable scratch space.
+  const gx=new Float64Array(9),gz=new Float64Array(9),gy=new Float64Array(9);
+  function triangle(x,z,a,b,c){
+    const ax=gx[a],az=gz[a],bx=gx[b]-ax,bz=gz[b]-az,cx=gx[c]-ax,cz=gz[c]-az;
+    const det=bx*cz-bz*cx;
+    if(Math.abs(det)<1e-8)return -1;
+    x-=ax;z-=az;
+    const u=(x*cz-z*cx)/det,v=(bx*z-bz*x)/det;
+    if(u<-.000001||v<-.000001||u+v>1.000001)return -1;
+    return Math.max(0,gy[a]+(gy[b]-gy[a])*u+(gy[c]-gy[a])*v);
+  }
+  function support(dx,dz){
+    const R=view.quality===0?16:32;
+    const distance=Math.max(Math.abs(dx),Math.abs(dz));
+    let step=128/R;
+    while(distance>step*R*.88)step*=2;
+    const x=view.x+dx,z=view.z+dz;
+    const X=2*step*Math.floor(x/(2*step)),Z=2*step*Math.floor(z/(2*step));
+    for(let i=0;i<9;i++){
+      const col=i%3,row=(i/3)|0;
+      let px=X+col*step,pz=Z+row*step;
+      if(col===1||row===1){
+        const r=Math.max(Math.abs(px-view.x),Math.abs(pz-view.z))/(R*step);
+        const u=Math.max(0,Math.min(1,(r-.69)/.16));
+        const offset=step*u*u*(3-2*u);
+        if(col===1)px-=offset;
+        if(row===1)pz-=offset;
+      }
+      gx[i]=px;gz[i]=pz;
+      let m=(sample(px,pz)-sea)*amp;gy[i]=view.kind===2?Math.max(0,m):m;
+    }
+    for(let i=0;i<5;i++){
+      if(i===2)continue;
+      let y=triangle(x,z,i,i+1,i+3);
+      if(y>=0)return y;
+      y=triangle(x,z,i+3,i+1,i+4);
+      if(y>=0)return y;
+    }
+    return Math.max(0,(sample(x,z)-sea)*amp);
+  }
+
+  function draw(w,h,yaw,pitch,x,z,alt,seed,kind,t,quality,day){
+    prepare(seed,kind);
+    const eyeY=eyeAt(x,z,alt);
+    x=((x+ox)%16384+16384)%16384;z=((z+oz)%16384+16384)%16384;
     const fy=.61+.23*Math.max(0,Math.min(1,(1.25-w/h)*1.6));
+    view.quality=quality;view.kind=kind;view.y=eyeY;view.fy=fy;view.x=x;view.z=z;view.sea=sea;view.amp=amp;
     gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(program);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(loc.atlas,0);
     gl.uniform4f(loc.eye,x,eyeY,z,t);gl.uniform4f(loc.orient,Math.sin(yaw),Math.cos(yaw),Math.sin(pitch),Math.cos(pitch));
@@ -880,7 +938,7 @@ function makeGround(gl){
     gl.uniform1i(loc.pass,1);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   }
-  return {draw};
+  return {draw,prepare,view,height,support,eyeAt,tex};
 }
 
 const $=id=>document.getElementById(id),cv=$('space'),PI=Math.PI,tau=PI*2,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,sm=t=>clamp(t)**2*(3-2*clamp(t)),len=Math.hypot;
@@ -943,8 +1001,8 @@ function generate(c){
 function invProj(px,py){
  const a=px*.5,b=py*.5,ll=a*a+b*b;return [px/(1+ll),py/(1+ll),(1-ll)/(1+ll)];
 }
-function layout(s){
- const k=clamp((aspect-.53)/.86);
+function layout(s,aspectAtSave=aspect,lensAtSave=lens){
+ const k=clamp((aspectAtSave-.53)/.86);
  for(let o of s.bodies){
    let px=o.x0,py=o.y0,rad=o.r0;
    if(o.i===0){px=mix(px>.5?.825:.175,px,k);py=mix(.56,py,k);rad*=mix(.585,1,k)}
@@ -953,9 +1011,9 @@ function layout(s){
    if(o.i===3){py=mix(.326,py,k);rad*=mix(.72,1,k)}
    if(o.i===4){py=mix(.208,py,k);rad*=mix(.69,1,k)}
    if(o.i>=5&&o.i<=6){rad*=mix(.66,1,k);py=mix(o.i===6?.748:.607,py,k)}
-   let x=(px-.5)*Math.min(aspect,1.96)*2*lens,y=(.5-py)*2*lens;
+   let x=(px-.5)*Math.min(aspectAtSave,1.96)*2*lensAtSave,y=(.5-py)*2*lensAtSave;
    let d=invProj(x,y);o.pos=d.map(a=>a*o.dist);
-   o.r=o.dist*Math.sin(2*Math.atan(rad*lens/(1+(x*x+y*y)*.25)));
+   o.r=o.dist*Math.sin(2*Math.atan(rad*lensAtSave/(1+(x*x+y*y)*.25)));
  }
 }
 let storeData={},canSave=true;
@@ -1103,7 +1161,7 @@ function updateAuto(dt){
    if(p<.5){yaw=turn(a.ry,a.goal[0],sm(p*2.9));pitch=mix(a.rp,a.goal[1],sm(p*2.9))}
    warpLevel=sm(p*2.58)*sm((1-p)*2.58);
    if(!a.changed&&p>=.5){a.changed=true;visit(o.c);yaw=-.08;pitch=.045}
-   if(a.changed&&a.flag&&!a.flag.mode){const c=a.flag.camera,o=system.bodies[a.flag.body];for(let i=0;i<3;i++)pos[i]=(o?.pos[i]||0)+c[i]*(o?.r||1);yaw=c[3];pitch=c[4]}else if(a.changed){yaw=-.08*(1-sm(p*2-1));pitch=.045*(1-sm(p*2-1))}
+   if(a.changed&&a.flag&&!a.flag.mode&&!a.anchor){const c=a.flag.camera,o=system.bodies[a.flag.body];for(let i=0;i<3;i++)pos[i]=(o?.pos[i]||0)+c[i]*(o?.r||1);yaw=c[3];pitch=c[4]}else if(a.changed){yaw=-.08*(1-sm(p*2-1));pitch=.045*(1-sm(p*2-1))}
    if(p>=1){warpLevel=0;auto=null;if(a.flag){Flags.arrive(a.flag);return}sync();if(a.bodyIndex>=0)go(system.bodies[a.bodyIndex]);else toast(system.name+' に到着')}
    return;
  }
@@ -1597,6 +1655,262 @@ function drawFlag(ctx,width,height,design=0,palette=0,shape=0,seed=0){
   ctx.restore();
 }
 
+// The orbital renderer uses radii. The flight renderer uses a periodic tangent
+// plane in metres with the local radial vector as +Y. Only a render-side
+// anchor crosses this boundary. Stored positions and camera arrays stay intact.
+const ringDiff=n=>n-16384*Math.round(n/16384);
+const surfaceKind=o=>o.k===9?3:o.k;
+function flagAnchor(f){
+ const p=f.pos;
+ if(f.mode){
+   const o=(f.sector.join(",")===system.id?system:generate(f.sector)).bodies[f.body];
+   if(!o||o.k===5||o.k>=10)return null;
+   return {body:o.i,x:ringDiff(p[0]),z:ringDiff(p[2]),radial:null};
+ }
+ // A free-space marker can have no assigned body or be relative to a
+ // different body. Reconstruct its original layout once, not on every frame.
+ const a=f.camera[6],s=generate(f.sector);
+ layout(s,a,mix(.813,.529,clamp((a-.5)/.88)));
+ const ref=s.bodies[f.body],u=ref?.r||1;
+ const X=(ref?.pos[0]||0)+p[0]*u,Y=(ref?.pos[1]||0)+p[1]*u,Z=(ref?.pos[2]||0)+p[2]*u;
+ let nearest,dist=Infinity;
+ for(const o of s.bodies){
+   if(o.k>=10)continue;
+   const h=len(X-o.pos[0],Y-o.pos[1],Z-o.pos[2])-o.r;
+   if(h<dist){dist=h;nearest=o}
+ }
+ if(!nearest||nearest.k===5||dist>nearest.r*.10000001)return null;
+ const b=nearest.pos;
+ let n=[X-b[0],Y-b[1],Z-b[2]];
+ if(len(...n)<1e-9)n=b.map(v=>-v);
+ n=norm(n);
+ // Longitude and latitude choose a repeatable address in the flight tile.
+ return {body:nearest.i,x:Math.atan2(n[0],-n[2])*16384/tau,z:Math.asin(clamp(n[1],-1,1))*16384/PI,radial:n};
+}
+function poleScale(depth,distance,fy){
+ // At the usual viewing distance the old marker occupied 79/108 of its box.
+ const reference=w<610?71:85;
+ const across=Math.min(.39*w,.29*h,reference*2.40*79/108);
+ const normal=across*108*2*fy/h;
+ const width=clamp(normal*Math.pow(Math.max(1,distance/108),.26),2,64);
+ return Math.min(width,Math.min(.42*w,.31*h)*2*fy*Math.max(depth,1)/h);
+}
+function frameAnchor(f,a,posting=false){
+ const o=system.bodies[a.body],c=f.camera;
+ ground.prepare(o.seed,surfaceKind(o));
+ const y=ground.height(a.x,a.z),fy=.61+.23*clamp((1.25-aspect)*1.6);
+ let dx=ringDiff(a.x-c[0]),dz=ringDiff(a.z-c[2]);
+ const R=len(dx,dz),reuse=f.mode&&R>80&&R<135;
+ const base=reuse?Math.atan2(dx,dz):c[3]-.14,range=reuse?R:108;
+ const height=poleScale(range,range,fy);
+ let best=null;
+ // Retain the recorded view if the pole is already in a clear line of sight.
+ // Otherwise search nearby viewpoints. Check the entire slope, including
+ // the ground immediately around the post, before committing to an eye.
+ for(let i=0;i<18;i++){
+   let delta=Math.ceil(i/2)*(i%2?1:-1)*PI/9;
+   let bearing=base+delta,s=Math.sin(bearing),t=Math.cos(bearing);
+   let x=ringDiff(a.x-range*s),z=ringDiff(a.z-range*t);
+   let baseline=ground.eyeAt(x,z,12)-12;
+   let eye=Math.max(y+height*.78,baseline+15);
+   for(let j=1;j<32;j++){
+     const d=j/32;
+     const ridge=ground.height(a.x-range*s*d,a.z-range*t*d);
+     eye=Math.max(eye,y+(ridge-y+Math.min(1.25,6*d))/d);
+   }
+   let preferred=f.mode?clamp(c[1],16,55):36;
+   eye=Math.max(eye,Math.min(y+range*.45,baseline+preferred));
+   const alt=clamp(eye-baseline,15,2200);
+   eye=ground.eyeAt(x,z,alt);
+   const cost=Math.abs(eye-y-height*.85)+Math.abs(delta)*16+Math.abs(alt-preferred)*.27;
+   if(!best||cost<best.cost)best={x,z,alt,bearing,eye,cost};
+   if(i===0&&eye-y<range*.52&&alt<90)break;
+ }
+ const {x,z,alt,bearing,eye}=best;
+ const offset=Math.atan2(height*.40,range);
+ const heading=bearing+offset;
+ yaw=Math.atan2(Math.sin(heading),Math.cos(heading));
+ pitch=clamp(Math.atan2(y+height*.48-eye,range*Math.cos(offset))+.012,-1.45,1.45);
+ dayTarget=c[5]>=.5?1:0;
+ local={x,z,alt,day:c[5],time:4};focus=o;
+ vel=travel=sp=0;selection=null;paused=true;moved=true;
+ if(!posting)needShot=true;
+}
+
+// Grounded flags share the land/water depth buffer. A single instanced draw
+// covers 1..50 poles, cloth and contact shadows. No screen-space base halo.
+function poleArt(g,f,own){
+ g.clearRect(0,0,256,256);
+ g.save();g.translate(28,216);
+ const steel=g.createLinearGradient(-3,0,3,0);
+ ['#122032','#677e95','#fafcfc','#b1cedc','#526478','#112438'].forEach((col,i)=>steel.addColorStop(i/5,col));
+ g.fillStyle=steel;g.fillRect(-3,-201,6,239);
+ g.save();g.translate(2,-193);
+ drawFlag(g,198,120,f.design,f.palette,f.shape,hash(...f.sector,f.body+2));g.restore();
+ // Metal foot and painted ferrules are part of the pole, not the motif.
+ g.fillStyle=steel;g.save();g.scale(1.7,1);g.fillRect(-3,-13,6,51);g.restore();
+ g.fillStyle='#162941';g.fillRect(-5,-13,10,2);g.fillRect(-4,-17,8,2);
+ for(let i of [-195,-77,-10]){g.fillStyle='#e0edf7';g.fillRect(-4,i,8,2);g.fillStyle='#29425b';g.fillRect(-4,i+2,8,1)}
+ let tip=g.createRadialGradient(-2,-203,.6,0,-201,5);tip.addColorStop(0,'white');tip.addColorStop(.6,'#a7cad8');tip.addColorStop(1,'#33516a');
+ g.fillStyle=tip;g.beginPath();g.arc(0,-201,5,0,tau);g.fill();
+ if(own){g.translate(-13,-188);g.rotate(PI/4);g.fillStyle='#72fff1';g.fillRect(-7,-7,14,14);g.lineWidth=2;g.strokeStyle='#0e5866';g.strokeRect(-7,-7,14,14)}
+ g.restore();
+}
+function makePoles(){
+ const vs=`#version 300 es
+ precision highp float;
+ layout(location=0) in vec4 foot;
+ layout(location=1) in vec4 style;
+ uniform vec4 look,screen,terrain;
+ uniform bool liquid;
+ uniform sampler2D atlas;
+ out vec2 uv;
+ flat out vec4 params;
+ flat out int part;
+ const vec2 corners[6]=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec2(1,1));
+ void main(){
+   int id=gl_VertexID;
+   vec2 corner=corners[id%6];
+   vec3 rel=foot.xyz;
+   float S=foot.w;
+   params=style;
+   float waterDepth=1.;
+   if(id<6){
+     // Project the mirror image onto the water plane along the view ray.
+     // Its depth is the water depth, so nearer shorelines mask it.
+     part=3;uv=corner;
+     if(!liquid||abs(rel.y+screen.w)>.001||style.y<=0.||screen.w<1.){
+       gl_Position=vec4(0.,0.,2.,1.);return;
+     }
+     vec2 v=(corner*256.-vec2(28.,216.))*.005;
+     rel+=vec3(look.y*v.x,v.y,-look.x*v.x)*S;
+     waterDepth=max(1.,-rel.y/screen.w)*1.0003;
+   }else if(id<150){
+     // Small ground-conforming shadow, feathered into the local slope.
+     part=0;
+     int k=id/6-1;
+     uv=(vec2(k%4,k/4)+corner)/vec2(4.,6.);
+     vec2 u=mix(vec2(-.16,-1.28),vec2(.56,.16),uv);
+     if(style.y<.05){gl_Position=vec4(0.,0.,2.,1.);return;}
+     rel.xz+=u*S;
+     float level=textureLod(atlas,(rel.xz+terrain.xy)/16384.+.5/512.,0.).r;
+     rel.y=max(0.,(level-terrain.z)*terrain.w)-screen.w+.23;
+     uv=u;
+   }else if(id<156){
+     part=1;uv=corner;
+     // The tangent-plane vertical is the outward radial axis. The sprite
+     // extends below the terrain; only the exposed section passes depth.
+     vec2 v=(corner*256.-vec2(28.,216.))*.005;
+     rel+=vec3(look.y*v.x,-v.y,-look.x*v.x)*S;
+     if(style.y<=0.){gl_Position=vec4(0.,0.,2.,1.);return;}
+   }else{
+     part=2;uv=corner-.5;
+     if(style.y>=1.){gl_Position=vec4(0.,0.,2.,1.);return;}
+     rel.y+=S*.55;
+   }
+   vec2 xz=vec2(rel.x*look.y-rel.z*look.x,rel.x*look.x+rel.z*look.y);
+   float y=rel.y*look.w-xz.y*look.z,z=xz.y*look.w+rel.y*look.z;
+   gl_Position=vec4(vec2(xz.x,y)/screen.xy,z*1.00006-1.6*waterDepth,z);
+   if(part==2)gl_Position.xy+=uv*screen.z*vec2(screen.y/screen.x,1.)*z;
+ }`;
+ const fs=`#version 300 es
+ precision highp float;
+ precision highp sampler2DArray;
+ in vec2 uv;
+ flat in vec4 params;
+ flat in int part;
+ uniform sampler2DArray art;
+ uniform vec2 lightTime;
+ out vec4 color;
+ void main(){
+   if(part==0){
+     float along=clamp(dot(uv,vec2(.214,-.966)),0.,1.26);
+     float trail=length(uv-vec2(.214,-.966)*along);
+     float ao=.58*exp(-315.*dot(uv,uv))+.32*exp(-1500.*trail*trail)*(1.-smoothstep(.0,1.24,along))*lightTime.x;
+     color=vec4(.015,.033,.055,ao*params.y);
+   }else if(part==3){
+     if(uv.y>.844)discard;
+     vec2 p=uv;
+     float ripple=sin(p.y*212.+lightTime.y*1.3)+.6*sin(p.y*347.-lightTime.y*.82);
+     p.x+=ripple*mix(.048,.007,p.y);
+     p.y+=.011*sin(p.y*85.+p.x*5.-lightTime.y*.77);
+     vec4 c=texture(art,vec3(clamp(p,.001,.999),params.x));
+     color=vec4(c.rgb*vec3(.76,.87,1.),c.a*params.y*(.15+.24*uv.y)*(.74+.2*ripple));
+   }else if(part==1){
+     vec2 p=uv;
+     float cloth=smoothstep(.13,.87,p.x);
+     float breeze=sin(p.x*8.5-lightTime.y*1.9+params.w);
+     p.y+=cloth*(.021*breeze+.009*sin(p.x*13.+p.y*3.-lightTime.y*1.3));
+     vec4 c=texture(art,vec3(p,params.x));
+     c.rgb*=mix(.76,1.,lightTime.x)*mix(1.,.95+.10*breeze,cloth);
+     color=vec4(c.rgb,c.a*params.y);
+   }else{
+     float d=length(uv);
+     vec3 hue=mix(vec3(1.,.72,.36),vec3(.26,1.,.94),params.z);
+     color=vec4(mix(hue,vec3(1.),1.-smoothstep(.01,.13,d)),(1.-params.y)*min(1.,1.6*exp(-d*d*48.)));
+   }
+ }`;
+ const prog=gl.createProgram();
+ for(const [src,type] of [[vs,gl.VERTEX_SHADER],[fs,gl.FRAGMENT_SHADER]]){
+   const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(prog,shader);gl.deleteShader(shader);
+ }
+ gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ const loc={};
+ for(const k of ['look','screen','terrain','art','atlas','lightTime','liquid'])loc[k]=gl.getUniformLocation(prog,k);
+ const batch=new Float32Array(50*8),vao=gl.createVertexArray(),buf=gl.createBuffer();
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,batch.byteLength,gl.DYNAMIC_DRAW);
+ for(let i=0;i<2;i++){
+   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,16*i);gl.vertexAttribDivisor(i,1);
+ }
+ gl.bindVertexArray(null);
+ const pic=document.createElement('canvas');pic.width=pic.height=256;
+ const ctx=pic.getContext('2d'),cache=[];
+ let tex=null,layers=0,serial=0;
+ function render(list,n){
+   serial++;
+   for(let i=0;i<n;i++)list[i].stamp=serial;
+   gl.activeTexture(gl.TEXTURE4);
+   if(n>layers){
+     if(tex)gl.deleteTexture(tex);
+     layers=n<=4?4:n<=16?16:50;
+     tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);
+     gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA8,256,256,layers);
+     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+     gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+     cache.length=0;
+   }else gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);
+   for(let i=0;i<n;i++){
+     const it=list[i],f=it.f;
+     let j=cache.indexOf(it);
+     if(j<0){
+       j=0;while(cache[j]?.stamp===serial)j++;
+       poleArt(ctx,f,it.own);
+       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,j,256,256,1,gl.RGBA,gl.UNSIGNED_BYTE,pic);
+       cache[j]=it;
+     }
+     let b=i*8;
+     batch[b]=it.dx;batch[b+1]=it.dy;batch[b+2]=it.dz;batch[b+3]=it.size;
+     batch[b+4]=j;batch[b+5]=it.fade;batch[b+6]=+it.own;batch[b+7]=f.design*1.7;
+   }
+   const g=ground.view;
+   gl.useProgram(prog);gl.uniform1i(loc.liquid,g.kind!==2&&g.kind!==4?1:0);gl.uniform4f(loc.look,Math.sin(yaw),Math.cos(yaw),Math.sin(pitch),Math.cos(pitch));
+   gl.uniform4f(loc.screen,g.fy*Wpx/H,g.fy,48/h,g.y);
+   gl.uniform4f(loc.terrain,g.x,g.z,g.sea,g.amp);gl.uniform2f(loc.lightTime,local.day,T);
+   gl.uniform1i(loc.art,4);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ground.tex);gl.uniform1i(loc.atlas,0);
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,batch,0,n*8);
+   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,162,n);calls++;
+   gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
+ }
+ return {render,reset(){cache.length=0;if(tex)gl.deleteTexture(tex);tex=null;layers=0}};
+}
+
 // One world marker is a small, cached, transparent sprite. Camera and flag
 // use the same local frame, so sector coordinates never enter the projection.
 const Flags=(()=>{
@@ -1705,7 +2019,7 @@ const Flags=(()=>{
    if($('apiNote'))updateNote();
  }
  function enter(){
-    serial++;items=[];displayed=0;highlight='';nearCanvas.hidden=true;
+    serial++;items=[];visible.length=0;poles?.reset();displayed=0;highlight='';nearCanvas.hidden=true;
     if(!loaded)return;
     if(wanted&&wanted.c.join(',')!==system.id)wanted=null;
     refresh(auto?.flag?.id||wanted?.id||'');
@@ -1747,14 +2061,15 @@ const Flags=(()=>{
    if(modal.open)modal.close();
    if(local){snapLocal();needShot=true}
    wanted=null;local=null;focus=null;selection=null;
-   transit('warp',2.36,sector(f.sector));auto.flag=f;auto.bodyIndex=-1;
+   transit('warp',2.36,sector(f.sector));auto.flag=f;auto.anchor=flagAnchor(f);auto.bodyIndex=-1;
  }
  function arrive(f){
-   const c=f.camera,o=system.bodies[f.body];
+   const c=f.camera,a=flagAnchor(f),o=system.bodies[a?.body??f.body];
    focus=o||null;selection=null;moved=true;sp=0;vel=travel=0;
    drift=Math.sin(T*.091)*.008;yaw=c[3];pitch=c[4];
    if(o)record(o);
-   if(f.mode){
+   if(a)frameAnchor(f,a);
+   else if(f.mode){
      dayTarget=c[5]>=.5?1:0;paused=true;
      local={x:c[0],z:c[2],alt:c[1],time:4,day:c[5]};
      needShot=true;
@@ -1802,15 +2117,129 @@ const Flags=(()=>{
     let old=previous.get(f.id),own=!!my(f.id);
     if(old&&old.own===own)return old;
     let far=f.sector.join(',')!==system.id,star=far?nearby.find(n=>n.id===f.sector.join(',')):null;
-    return {f,own,far,star,img:null,x:0,y:0,r:0,point:false,distance:0};
+    return {f,own,far,star,anchor:far?null:flagAnchor(f),img:null,x:0,y:0,r:0,point:false,distance:0};
    });
    items.sort((a,b)=>Number(a.own)-Number(b.own)||a.f.created-b.f.created);
    priority(highlight);displayed=0;
  }
+ // Keep light, pole, and tap targets anchored to the same world point. Terrain
+ // and sea already occupy the depth buffer when this batch is submitted.
+ let poles=null;
+ const visible=[];
+ function drawGround(){
+   nearCanvas.hidden=true;
+   const g=ground.view,px=h*.5/g.fy,ox=Wpx/H/aspect;
+   let n=0;
+   for(let i=0;i<items.length;i++){
+     const it=items[i],a=it.anchor;
+     it.r=0;
+     if(!a||a.body!==focus.i)continue;
+     const x=ringDiff(a.x-local.x),z=ringDiff(a.z-local.z),y=ground.support(x,z)-g.y;
+     const side=matrix[0]*x+matrix[2]*z,along=x*Math.sin(yaw)+z*Math.cos(yaw);
+     const vv=matrix[4],ss=matrix[7],baseZ=along*vv+y*ss;
+     const d=len(x,y,z);
+     if(d>7800||baseZ<.81)continue;
+     const S=poleScale(baseZ,d,g.fy),fade=1-sm((d-680)/175);
+     const midZ=baseZ+S*.55*ss;
+     if(midZ<.81)continue;
+     const l=px/midZ;
+     const sy=h*.5-((y+.55*S)*vv-along*ss)*l,sx=w*.5+side*l/ox;
+     const screenSize=S*l;
+     if(sx< -screenSize-16||sx>w+screenSize*.23+16||sy< -screenSize-16||sy>h+screenSize+16)continue;
+     it.point=fade<.5;it.distance=d/108;
+     it.dx=x;it.dy=y;it.dz=z;it.size=S;it.fade=fade;
+     if(it.point){
+       it.x=sx;it.y=sy;it.r=13;
+     }else{
+       const u=.655,ratio=px/Math.max(.81,baseZ+S*u*ss);
+       it.x=w*.5+(side+.39*S)*ratio/ox;
+       it.y=h*.5-((y+u*S)*vv-along*ss)*ratio;
+       it.r=Math.max(22,screenSize*.54);
+       it.left=side;it.along=along;it.baseZ=baseZ;
+     }
+     let j=n++;
+     while(j>0&&visible[j-1].distance<it.distance){visible[j]=visible[j-1];j--}
+     visible[j]=it;
+   }
+   visible.length=n;
+   if(!n)return;
+   if(!poles)poles=makePoles();
+   poles.render(visible,n);displayed=n;
+ }
+ function hitGround(it,x,y){
+   let lift=.55;
+   if(it.point){
+     if(len(it.x-x,it.y-y)>=it.r)return false;
+   }else{
+     // Intersect the tap ray with the actual vertical cloth plane.
+     const v=(.5-y/h)*2*ground.view.fy;
+     const forward=matrix[4]-v*matrix[7];
+     if(Math.abs(forward)<.00001)return false;
+     const z=it.along/forward;
+     if(z<=.8)return false;
+     const u=((x/w-.5)*2*ground.view.fy*(Wpx/H)*z-it.left)/it.size;
+     lift=((matrix[7]+v*matrix[4])*z-it.dy)/it.size;
+     const pad=clamp(8*ground.view.fy*2*z/h/it.size,.035,.38);
+     if(!(u>=-.07-pad&&u<=1+pad&&lift>=.34-pad&&lift<=1.05+pad||Math.abs(u)<pad+.035&&lift>=-pad&&lift<=1.05+pad||len(it.x-x,it.y-y)<21))return false;
+   }
+   // Do not tap a post behind a ridge. Run only on a tap, not per frame.
+   const target=it.dy+it.size*clamp(lift,.06,1);
+   const steps=Math.min(384,Math.ceil(len(it.dx,it.dz)/6));
+   for(let j=1;j<steps;j++){
+     let t=j/steps;
+     if(ground.height(local.x+t*it.dx,local.z+t*it.dz)>ground.view.y+t*target+1)return false;
+   }
+   return true;
+ }
+ // In orbit, the sphere is the actual surface. Its normal is projected
+ // separately from its root, even with a rolled limb at the screen edge.
+ function globe(it){
+   const a=it.anchor,b=system.bodies[a.body];
+   if(!b)return;
+   let n=a.radial;
+   if(!n){
+     // Local patches have no global UV in v1.1. Retain their distant signal
+     // on the planet; shift it onto the visible disc, never out in the sky.
+     if(!b.show)return;
+     const rad=b.rr*h;
+     const x=b.x*w+Math.min(11,rad*.27),y=b.y*h-Math.min(12,rad*.27);
+     if(x< -12||x>w+12||y< -12||y>h+12)return;
+     pen.drawImage(glows[+it.own],x-12,y-12,24,24);
+     it.x=x;it.y=y;it.r=12;it.point=true;displayed++;return;
+   }
+   const X=b.pos[0]-pos[0],Y=b.pos[1]-pos[1],Z=b.pos[2]-pos[2];
+   if(X*n[0]+Y*n[1]+Z*n[2]+b.r>0)return;
+   const x=X+n[0]*b.r,y=Y+n[1]*b.r,z=Z+n[2]*b.r;
+   const depth=x*matrix[6]+y*matrix[7]+z*matrix[8],dist=len(x,y,z);
+   if(depth<=0)return;
+   const l=h/(lens*(dist+depth)),u=matrix[0]*x+matrix[2]*z,v=matrix[3]*x+matrix[4]*y+matrix[5]*z;
+   const ax=w*.5+u*l,ay=h*.5-v*l;
+   if(ax< -170||ax>w+170||ay< -170||ay>h+170)return;
+   const dz=n[0]*matrix[6]+n[1]*matrix[7]+n[2]*matrix[8];
+   const scale=((x*n[0]+y*n[1]+z*n[2])/dist+dz)/(dist+depth);
+   const upX=n[0]*matrix[0]+n[2]*matrix[2]-u*scale;
+   const upY=n[0]*matrix[3]+n[1]*matrix[4]+n[2]*matrix[5]-v*scale;
+   const size=Math.min(w*.35,h*.26,149,2*b.r*l);
+   if(dist>2.5*b.r||size<30||len(upX,upY)<.025){
+      pen.drawImage(glows[+it.own],ax-12,ay-12,24,24);
+      it.x=ax;it.y=ay;it.r=12;it.point=true;
+   }else{
+      if(!it.gpic){it.gpic=canvas(256,256);poleArt(it.gpic.getContext('2d'),it.f,it.own)}
+      const angle=Math.atan2(upX,upY),c=Math.cos(angle),s=Math.sin(angle);
+      pen.save();pen.translate(ax,ay);pen.rotate(angle);pen.scale(size/200,size/200);
+      pen.drawImage(it.gpic,0,0,256,217,-28,-216,256,217);pen.restore();
+      it.x=ax+size*(.39*c+.66*s);it.y=ay+size*(.39*s-.66*c);it.r=Math.max(21,size*.6);it.point=false;
+   }
+   displayed++;
+ }
  function draw(){
+   if(poles&&visible.length&&(!local||focus.k===5||!items.length)){visible.length=0;poles.reset()}
    if(!items.length||auto||hidden||shot>.62){
      if(!nearCanvas.hidden)nearCanvas.hidden=true;
      displayed=0;return;
+   }
+   if(local&&focus.k!==5){
+     displayed=0;basis();drawGround();return;
    }
    const ratio=Math.min(1.5,devicePixelRatio);
    if(layerW!==w||layerH!==h){
@@ -1822,6 +2251,7 @@ const Flags=(()=>{
    for(let i=0;i<items.length;i++){
     const item=items[i],f=item.f,b=system.bodies[f.body],p=f.pos;
     item.r=0;let x,y,z,point=false,scale=1;
+    if(item.anchor){if(!local)globe(item);continue}
     if(local){
       if(!f.mode||item.far||focus.i!==f.body)continue;
       x=p[0]-local.x;y=p[1]-local.alt;z=p[2]-local.z;
@@ -1858,11 +2288,11 @@ const Flags=(()=>{
    }
  }
  function hit(x,y){
-   if(!displayed||nearCanvas.hidden)return false;
+   if(!displayed||hidden||auto)return false;
    let candidates=[];
    for(let j=items.length-1;j>=0;j--){
     const it=items[j];
-    if(it.r>0&&len(it.x-x,it.y-y)<it.r)candidates.push(it.f);
+    if(it.r>0&&(local&&it.anchor?hitGround(it,x,y):len(it.x-x,it.y-y)<it.r))candidates.push(it.f);
    }
    if(!candidates.length)return false;
    showFlag(candidates,0);return true;
@@ -1950,7 +2380,11 @@ const Flags=(()=>{
     if(system.id===r.flag.sector.join(',')){
       highlight=r.flag.id;
       populate([r.flag,...items.map(v=>v.f)].slice(0,50));
-      if(local&&focus.i===r.flag.body){paused=true;vel=0;local.time=4;sync()}
+      const a=flagAnchor(r.flag);
+      if(a){
+        if(local)snapLocal();else{space.draw();space.capture()}
+        needShot=true;frameAnchor(r.flag,a,true);sync();
+      }else if(local&&focus.i===r.flag.body){paused=true;vel=0;local.time=4;sync()}
       if(hidden)setHidden(false);
     }
     if($('fNext')===btn&&modal.open)modal.close();
@@ -2081,19 +2515,21 @@ function render(ts){
  if(needShot){needShot=false;shot=1}
  if(local){ground.draw(Wpx,H,yaw,pitch,local.x,local.z,local.alt,focus.seed,focus.k===9?3:focus.k,T,q,local.day);calls=focus.k===2||focus.k===5?2:3}
  else space.draw();
+ Flags.draw();
  if(shot>0){shot=Math.max(0,shot-dt*1.15);if(shot>0)space.blend(sm(shot))}
- if((auto?.mode==='descent'||auto?.flag?.mode===1)&&auto.t>auto.duration-.24)space.capture();
+ if((auto?.mode==='descent'||auto?.flag?.mode===1||auto?.anchor)&&auto.t>auto.duration-.24)space.capture();
  if(snap){snap=false;
    if(Wpx<w||H<h){
     let prev=tier;tier=5;size();
     if(local)ground.draw(Wpx,H,yaw,pitch,local.x,local.z,local.alt,focus.seed,focus.k===9?3:focus.k,T,q,local.day);
     else space.draw();
-    photo();tier=prev;size();
+    Flags.draw();photo();tier=prev;size();
     if(local)ground.draw(Wpx,H,yaw,pitch,local.x,local.z,local.alt,focus.seed,focus.k===9?3:focus.k,T,q,local.day);
     else space.draw();
+    Flags.draw();
    }else photo();
  }
- if(tip&&T>12)tipOff();Flags.draw();hud();frame++;perf(ts);requestAnimationFrame(render);
+ if(tip&&T>12)tipOff();hud();frame++;perf(ts);requestAnimationFrame(render);
 }
 function fatal(e){console.error(e);$('fatal').hidden=false;$('hud').hidden=true}
 async function init(){
