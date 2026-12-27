@@ -2,6 +2,7 @@
 <meta name="theme-color" content="#040919"><title>星海ドリフト | Stellar Drift</title>
 <meta name="description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><link rel="canonical" href="https://skc-s.github.io/stellar-drift/"><meta property="og:type" content="website"><meta property="og:site_name" content="星海ドリフト"><meta property="og:title" content="星海ドリフト | Stellar Drift"><meta property="og:description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><meta property="og:url" content="https://skc-s.github.io/stellar-drift/"><meta property="og:image" content="https://skc-s.github.io/stellar-drift/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="ja_JP"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="星海ドリフト | Stellar Drift"><meta name="twitter:description" content="広大な宇宙を自由に飛び回り、きれいな場所に自分だけの旗を立てられる探索Webアプリ。みんなの旗も見られます。"><meta name="twitter:image" content="https://skc-s.github.io/stellar-drift/og.png"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png"><link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="星海ドリフト">
 
+
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--ice:#86edff;--stroke:rgba(196,226,255,.25);--plate:rgba(6,15,33,.58);--pad:clamp(20px,3.3vw,62px);--y:clamp(24px,4.7vh,58px);--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
@@ -220,7 +221,123 @@ input{border-radius:12px;padding:14px 9px;background:#081022;border:1px solid va
 @media(min-width:430px) and (max-width:550px){
  #modal header{flex-direction:row-reverse;justify-content:flex-end;gap:7px;padding-left:11px}
 }
-
+/* Canvas and HUD share the same containing block, including standalone launches. */
+#space,#flags,#hud,.veil{width:100%;height:100%;touch-action:none}
+@supports (height:100dvh){body,#space,#flags,#hud,.veil{height:100dvh}}
+#pilot{inset:0;pointer-events:none}
+#stick,#engine{position:absolute;bottom:calc(var(--y) + env(safe-area-inset-bottom) + 78px)}
+#stick,#thrust,#halt,#throttle{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#stick{left:calc(var(--pad) + env(safe-area-inset-left));width:clamp(124px,30vw,145px);aspect-ratio:1;border-radius:50%;color:#c8f0ff;background:radial-gradient(#0e304764 14%,#09193588 58%,#10284840);box-shadow:inset 0 0 20px #08192d40,0 5px 20px #02091822}
+#stick svg{width:100%;height:100%;stroke-width:1.15;filter:drop-shadow(0px 1px 3px #001130cc)}
+#stick:active,#thrust:active,#halt:active{transform:none}
+#knob{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:radial-gradient(ellipse at 38% 23%,#6398bcd9,#255579cf 50%,#0b2746ef 90%);box-shadow:inset 0 1px 5px #ebffff52,0 3px 12px #0009,0 0 20px #78d9ff3d;border:1px solid #b9efffcb;will-change:transform}
+#knob:after{content:"";position:absolute;inset:43%;background:#cbf9ff;box-shadow:0 0 11px #81ffff;border-radius:50%}
+#stick.on #knob{background:radial-gradient(ellipse at 40% 24%,#b9ffffeb,#3fb5cddb 58%,#216889ef);box-shadow:0 0 25px #5edeff80,0 3px 10px #0007}
+#stick.on #knob:after{background:#084c69}
+#course{width:34px;height:34px;top:0;left:0;color:#96fff6;filter:drop-shadow(0 1px 4px #002b44)}
+#engine{right:calc(var(--pad) + env(safe-area-inset-right));display:flex;gap:13px;align-items:center}
+.lever{width:clamp(117px,29vw,182px);border-radius:21px;height:65px;position:relative;pointer-events:auto;background:#06152bc4}
+.lever label{position:absolute;top:8px;left:13px;right:13px;width:auto;display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.05em;color:#d4eaff}
+#power{font:13px var(--mono);color:#9ff5ff}
+#throttle{margin:0;position:absolute;bottom:0;left:9px;padding:0;width:calc(100% - 18px);height:44px;border:none;border-radius:8px;-webkit-appearance:none;appearance:none;cursor:ew-resize;background:transparent;pointer-events:auto}
+#throttle::-webkit-slider-runnable-track{border-radius:6px;height:4px;background:linear-gradient(to right,#91f4ff var(--level),#819aba69 var(--level))}
+#throttle::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;margin-top:-8px;width:20px;height:20px;border:1px solid #d8fbff;border-radius:50%;background:#a2f4ff;box-shadow:0 0 12px #60ddff6b,0 2px 4px #040a1d99}
+#throttle::-moz-range-track{height:4px;background:#728eae88}
+#throttle::-moz-range-progress{height:4px;background:#91f4ff}
+#throttle::-moz-range-thumb{background:#a2f4ff;border:1px solid #d8fbff;border-radius:50%;width:20px;height:20px}
+#thrust,#halt{border-radius:50%;width:78px;height:78px;gap:1px;flex-direction:column;color:#b6f8ff;font-size:13px;letter-spacing:.05em;font-weight:500;border:1px solid #94edffac;background:linear-gradient(#164969de,#0c203bfa);box-shadow:inset 0 0 0 4px #09203a9c,inset 0 0 0 5px #a5e8ff3b,0 0 18px #56c4ff29}
+#thrust svg,#halt svg{width:26px;height:26px;stroke-width:2.1}
+#thrust.pressed{box-shadow:0 0 25px #95f6ff65,inset 0 0 0 4px #d6ffff8c;color:#081b37;background:linear-gradient(#a8f7ff,#69d7f1)}
+#halt{color:#d1e2f6;border-color:#bacde77d;background:linear-gradient(#213b5fe0,#091429de)}
+.moving #halt{color:#ffe7d5;border-color:#ffbf92;background:linear-gradient(#95534cef,#502336df);box-shadow:inset 0 0 0 4px #270e1f80,inset 0 0 0 5px #ffd4aa45,0 0 17px #ff98723a}
+body:not([data-drive="A"]) #stick,[data-drive="A"] #engine,body:not([data-drive="B"]) #thrust,body:not([data-drive="C"]) #halt{display:none}
+body[data-drive]:not([data-drive=""]) .marker{pointer-events:none}
+body[data-drive]:not([data-drive=""]) #pause{display:none}
+.clean #pilot *{pointer-events:none!important}
+body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025em}
+#pilotSettings h3:first-child{margin-top:0}
+#pilotSettings h3{margin:16px 0 10px}
+.choosePilot{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.choosePilot button{flex-direction:column;gap:5px;min-width:0;min-height:78px;border-radius:16px;border:1px solid #92baff31;background:#0913269c;font-size:13px;letter-spacing:.01em;color:#c8d7ef}
+.choosePilot svg{width:26px;height:26px;stroke-width:1.45}
+#pilotSettings button[aria-pressed=true]{background:linear-gradient(125deg,#1a5970c9,#1c3451b0);border-color:#82e6fbb5;color:#acf5ff;box-shadow:inset 0 0 15px #50dafa14}
+#howPilot{min-height:46px;font-size:12.3px;line-height:1.75;margin:11px 0;color:#cbdbf1;letter-spacing:.025em}
+.senses{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #bbdcff1b;padding:8px 0 10px}
+.senses strong{font-size:14px;font-weight:500;letter-spacing:.08em}.senses small{display:block;color:#b4c7de;font-size:11px;margin-top:3px;letter-spacing:.02em}
+.senseBtns{display:flex;gap:2px;background:#0207179e;border-radius:30px;padding:3px}
+.senseBtns button{font-size:13px;text-align:center;border-radius:22px;width:clamp(56px,15vw,70px);height:44px;color:#cedeef;border:1px solid transparent}
+@media(max-width:840px){
+ body[data-drive] .here{top:calc(var(--y) + env(safe-area-inset-top) + 52px);bottom:auto;justify-content:flex-start;gap:1px;max-width:80vw}
+ body[data-drive] .locname{font-size:14px;letter-spacing:.045em;max-width:70vw}
+ body[data-drive] .locname:before{width:5px;height:5px;margin:0 7px 3px 1px}
+ body[data-drive] #pin{width:40px;height:36px}
+ body[data-drive] #coord{font-size:10px;letter-spacing:.025em}
+ body[data-drive] #notice{top:calc(var(--y) + env(safe-area-inset-top) + 105px);font-size:12px}
+ body[data-drive] .links{bottom:calc(var(--y) + env(safe-area-inset-bottom) + 79px);gap:7px}
+ body[data-drive] .drive{width:calc(100% - var(--pad)*2 - env(safe-area-inset-left) - env(safe-area-inset-right));max-width:640px}
+ body[data-drive] .aux{bottom:calc(100% + 116px)}
+ body[data-drive="A"] .aux{bottom:calc(100% + 181px)}
+ body[data-drive] #tip{bottom:calc(100% + 112px)}
+ body[data-drive="A"] #tip{bottom:calc(100% + 100px);right:0;left:auto;transform:none;font-size:12px}
+ body[data-drive="B"] .links,body[data-drive="C"] .links{left:calc(var(--pad) + env(safe-area-inset-left));right:auto}
+ body[data-drive="B"] #engine,body[data-drive="C"] #engine{bottom:calc(var(--y) + env(safe-area-inset-bottom) + 73px)}
+ body[data-drive] #selection{max-width:98%}
+}
+@media(max-width:550px){
+ .brand{gap:7px}.brand strong{font-size:16px}.brand svg{width:35px}
+ .tools{right:calc(var(--pad) + env(safe-area-inset-right));left:auto;gap:4px;top:calc(var(--y) + env(safe-area-inset-top))}
+ .tools .round{width:41px;height:41px}
+ body[data-drive] .here{top:calc(var(--y) + env(safe-area-inset-top) + 44px)}
+ body[data-drive] #selection{gap:3px;padding:6px 5px 6px 12px}
+ body[data-drive] #selection strong,body[data-drive] #selection small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+ body[data-drive] #selection>div{overflow:hidden}
+ body[data-drive] #flight{gap:6px}
+ #engine{gap:9px}#thrust,#halt{width:69px;height:69px}
+ body[data-drive] .links{gap:5px}
+ body[data-drive] .links .pill,body[data-drive] #flagBtn{min-width:50px;padding:0 6px}
+ .lever{width:clamp(94px,calc(100vw - 295px),159px);height:60px;border-radius:17px}
+ .lever label{top:6px;font-size:10px}
+ #throttle{height:44px;bottom:-2px}
+ #tip i{margin:0 5px}
+}
+@media(min-width:430px) and (max-width:550px){
+ .tools{right:calc(89px + env(safe-area-inset-right));gap:4px}
+ .tools .round{width:40px;height:40px}
+ .brand{gap:6px}.brand strong{font-size:15px}.brand small{font-size:6px}.brand svg{width:32px}
+ #stick{width:121px}body[data-drive="A"] .aux{bottom:calc(100% + 155px)}
+}
+@media(min-width:841px){
+ body[data-drive]:not([data-drive=""]) #tip{font-size:12px}
+ body[data-drive]:not([data-drive=""]) .aux{max-width:calc(100vw - 510px)}
+}
+@media(max-width:379px){
+ .brand svg{width:28px}.brand strong{font-size:14px}
+ .brand small{font-size:6px}
+ .tools .round{width:38px;height:38px}
+ :root{--pad:11px}
+ body[data-drive] .links .pill,body[data-drive] #flagBtn{min-width:43px;padding:0 4px;height:49px}
+ #engine{gap:6px}.lever{width:calc(100vw - 248px)}
+ #thrust,#halt{width:62px;height:62px}
+ body[data-drive="A"] #tip{font-size:10px}
+ #stick{width:109px}
+}
+@media(max-height:630px) and (max-width:840px){
+ #stick{width:105px}body[data-drive="A"] .aux{bottom:calc(100% + 136px)}
+ .brand{display:none}body[data-drive] .here{top:calc(5px + env(safe-area-inset-top))}
+ body[data-drive] .links{bottom:calc(var(--y) + env(safe-area-inset-bottom) + 73px)}
+}
+@media(max-height:475px) and (max-width:840px){
+ body[data-drive] .drive{width:min(308px,44vw);bottom:calc(5px + env(safe-area-inset-bottom))}
+ body[data-drive] .links{bottom:calc(11px + env(safe-area-inset-bottom));right:var(--pad);left:auto}
+ body[data-drive] #engine,body[data-drive] #stick{bottom:calc(79px + env(safe-area-inset-bottom))}
+ body[data-drive] .aux,body[data-drive="A"] .aux{bottom:calc(100% + 130px)}
+}
+@media(min-width:351px) and (max-width:840px) and (min-height:631px){
+ body[data-drive="A"] #flight:has(>#home:only-child){left:auto;right:0;bottom:calc(100% + 88px);transform:none}
+}
+@media(max-width:550px){
+ body[data-drive="B"] .links .pill,body[data-drive="C"] .links .pill{min-width:47px}
+}
 
 #storeLink{position:fixed;z-index:6;left:calc(var(--pad) + env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 132px);display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--plate);border:1px solid var(--stroke);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#cfedff;font-size:11px;letter-spacing:.08em;text-decoration:none;transition:opacity .3s}#storeLink svg{width:14px;height:14px}#storeLink:focus-visible{outline:2px solid var(--ice);outline-offset:3px}.clean #storeLink{opacity:0;visibility:hidden;pointer-events:none}@media(min-width:551px){#storeLink{top:calc(var(--y) + env(safe-area-inset-top) + 70px)}}</style></head>
 <body>
@@ -241,6 +358,30 @@ input{border-radius:12px;padding:14px 9px;background:#081022;border:1px solid va
 <div class="aux" id="flight"></div>
 <div class="modes glass" id="modes"></div></div>
 <div class="bottom links" id="links"></div>
+<div id="pilot" hidden>
+ <button id="stick" aria-pressed="false" aria-label="操縦スティック　上下で前進と後退、左右で旋回">
+  <svg viewBox="0 0 120 120" aria-hidden="true">
+   <circle cx="60" cy="60" r="56.8" stroke-opacity=".32"/>
+   <circle cx="60" cy="60" r="46" stroke-dasharray="1 5.02" stroke-opacity=".48"/>
+   <path d="M42 8a55 55 0 0 1 36 0M42 112a55 55 0 0 0 36 0" stroke="#8be5fd" stroke-width="1.6"/>
+   <path d="m54 21 6-5 6 5M54 99l6 5 6-5M21 54l-5 6 5 6m78-12 5 6-5 6" stroke-width="2.2"/>
+  </svg>
+  <span id="knob"></span>
+ </button>
+ <div id="engine">
+  <div class="lever glass"><label for="throttle">速度 <output id="power">65%</output></label>
+   <input id="throttle" type="range" min="0" max="100" step="1" value="65" aria-label="速度">
+  </div>
+  <button id="thrust" aria-pressed="false" aria-label="押している間だけ前進">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-14 7 7-7 7 7"/></svg>前進
+  </button>
+  <button id="halt" aria-label="自動巡航を停止">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>停止
+  </button>
+ </div>
+</div>
+<svg id="course" hidden viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" stroke-dasharray="3 4"/><path d="m11 20 6-7 6 7-6-2Z" fill="currentColor" stroke-width="1"/></svg>
+
 <div class="glass" id="notice" hidden role="status"></div>
 </div>
 <a id="storeLink" href="https://skc-s.github.io/Free-App-Store/" aria-label="Free App Store（ストア）へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.2-4h13.6L20 9M4 9v10h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M9.5 19v-5h5v5"/></svg>ストア</a>
@@ -1030,7 +1171,8 @@ function basis(){
  matrix[6]=u*a;matrix[7]=b;matrix[8]=v*a;
 }
 function size(){
- w=innerWidth;h=innerHeight;aspect=w/h;lens=mix(.813,.529,clamp((aspect-.5)/.88));
+ const bounds=cv.getBoundingClientRect();
+ w=Math.max(1,bounds.width||cv.clientWidth||innerWidth);h=Math.max(1,bounds.height||cv.clientHeight||innerHeight);aspect=w/h;lens=mix(.813,.529,clamp((aspect-.5)/.88));
  const detail=quality<0&&stillDetail?Math.max(tier,4):tier;
  const cap=[82000,210000,350000,700000,1300000,3100000][detail];
  let scale=Math.min(Math.sqrt(cap/(w*h)),[.65,.85,1,1.15,1.5,2][detail],Math.max(devicePixelRatio,1));
@@ -1082,6 +1224,7 @@ function visit(c){
  resetView();record(system);setMarkers();startT=T;Flags.enter();
 }
 function resetView(){
+ Pilot.cancel();
  yaw=pitch=vel=travel=drift=0;pos.fill(0);focus=selection=local=null;moved=false;sp=0;layout(system);projectAll();sync();
 }
 function save(){
@@ -1117,6 +1260,7 @@ function choose(o){
 function aim(dir){return [Math.atan2(dir[0],dir[2]),Math.asin(clamp(dir[1],-1,1))]}
 function turn(a,b,t){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t}
 function transit(mode,duration,o,dir){
+ Pilot.cancel();
  tipOff();vel=travel=0;
  auto={mode,duration,o,t:0,from:pos.slice(),ry:yaw,rp:pitch,goal:dir?aim(dir):[0,0]};
  selection=null;sync();
@@ -1147,8 +1291,9 @@ function descend(o){
  transit('descent',2.05,o,o.dir);auto.to=o.pos.map((v,i)=>v-o.dir[i]*o.r*1.035);
 }
 function touchdown(o){
+ Pilot.cancel();
  focus=o;record(o);needShot=true;dayTarget=o.k===7||o.k===8?0:1;
- paused=false;local={x:0,z:0,alt:680,day:dayTarget,time:0};yaw=0;pitch=-.27;auto=null;selection=null;sp=0;vel=55;sync();
+ paused=Pilot.mobile;local={x:0,z:0,alt:680,day:dayTarget,time:0};yaw=0;pitch=-.27;auto=null;selection=null;sp=0;vel=paused?0:55;sync();
 }
 function adjustGround(a){if(local){local.time=5;local.alt=clamp(local.alt+a,12,2200)}}
 function approachDone(o){
@@ -1180,7 +1325,9 @@ const keys=new Set();
 let touch=null,lift=0,paused=false;
 function key(s){return keys.has(s)?1:0}
 function fly(dt){
- let press=touch&&touch.forward?1:0,forward=press+key('w')-key('s'),right=key('d')-key('a'),up=key('e')-key('q')+lift;
+ const track=Pilot.course,manual=Pilot.active;
+ let press=touch&&touch.forward?1:0,forward=press+Pilot.forward+key('w')-key('s'),right=key('d')-key('a'),up=key('e')-key('q')+lift;
+ yaw+=Pilot.spin*dt*1.32;
  yaw+=(key('arrowright')-key('arrowleft'))*dt*1.15;
  pitch=clamp(pitch+(key('arrowup')-key('arrowdown'))*dt,-1.49,1.49);
  if(local){
@@ -1188,14 +1335,17 @@ function fly(dt){
   if(m.time<=2.4)m.alt=mix(680,42,1-(1-m.time/2.4)**3);
   if(m.time<2.42&&!touch)pitch=mix(-.27,-.10,sm(m.time/2.4));
   let rate=[55,240,860][sp];
-  vel=mix(vel,forward<0?-rate:forward||right?rate*1.55:paused?0:rate,1-Math.exp(-dt*3.3));
-  m.x=(m.x+(vel*Math.sin(yaw)+right*rate*Math.cos(yaw))*dt)%16384;
-  m.z=(m.z+(vel*Math.cos(yaw)-right*rate*Math.sin(yaw))*dt)%16384;
+  if(manual){
+   vel=mix(vel,rate*clamp(forward,-1,1)*(forward<0?1:1.55),1-Math.exp(-dt*6));
+  }else vel=mix(vel,forward<0?-rate:forward||right?rate*1.55:paused?0:rate,1-Math.exp(-dt*3.3));
+  m.x=(m.x+(vel*(track?track.dir[0]:Math.sin(yaw))+right*rate*Math.cos(yaw))*dt)%16384;
+  m.z=(m.z+(vel*(track?track.dir[2]:Math.cos(yaw))-right*rate*Math.sin(yaw))*dt)%16384;
   if(up)adjustGround(up*dt*(m.alt*.65+67));
+  else if(track&&forward)adjustGround(track.dir[1]*dt*vel);
   else if(forward&&Math.abs(pitch)>.2&&m.time>2.4)adjustGround(forward*Math.sin(pitch)*dt*rate);
   m.day=mix(m.day,dayTarget,1-Math.exp(-dt*2));return;
  }
- if(!touch&&!selection&&!auto&&!keys.size){
+ if(!manual&&!touch&&!selection&&!auto&&!keys.size){
    let a=Math.sin(T*.091)*.008;yaw+=a-drift;drift=a;
  }
  if(!forward&&!right&&!up&&Math.abs(vel)<.001){vel=travel=0;return}
@@ -1203,9 +1353,9 @@ function fly(dt){
  let dst=Infinity,near;
  for(let o of order)if(o.d-o.r<dst){dst=o.d-o.r;near=o}
  if(sp===2&&forward>0){travel+=dt;if(travel>.68){
-    let target=pointed(.5,.5);
+    let target=track?(Pilot.route||{pos:true}):pointed(.5,.5);
     if(target.pos){
-     let best=-2;for(let star of nearby){let score=star.dir[0]*matrix[6]+star.dir[1]*matrix[7]+star.dir[2]*matrix[8];if(score>best){best=score;target=star}}
+     let best=-2;for(let star of nearby){let score=track?scalar(star.dir,track.dir):star.dir[0]*matrix[6]+star.dir[1]*matrix[7]+star.dir[2]*matrix[8];if(score>best){best=score;target=star}}
     }
     jump(target);return
    }}
@@ -1213,7 +1363,7 @@ function fly(dt){
  let speed=[1.5,14,37][sp]*clamp(dst*.21,.12,1);
  vel=mix(vel,clamp(forward,-1,1)*speed,1-Math.exp(-dt*5));
  basis();
- for(let i=0;i<3;i++)pos[i]+=(matrix[6+i]*vel+matrix[i]*right*speed+matrix[3+i]*up*speed)*dt;
+ for(let i=0;i<3;i++)pos[i]+=((track?track.dir[i]:matrix[6+i])*vel+matrix[i]*right*speed+matrix[3+i]*up*speed)*dt;
  for(let o of order){
   let x=pos[0]-o.pos[0],y=pos[1]-o.pos[1],z=pos[2]-o.pos[2],dist=len(x,y,z);
   let floor=o.r*(o.k>=10?2.4:1.09);
@@ -1276,6 +1426,7 @@ function pinState(){
 }
 function coords(c){return c.map((v,i)=>'<b>'+'XYZ'[i]+'</b> '+(v<0?'−':'+')+String(Math.abs(v)).padStart(3,'0')).join('  ')}
 function sync(){
+ Pilot.signs();
  let here=focus||system;
  $('locname').textContent=here.name+(focus?'':system.rare===1?'連星系':'恒星系');
  $('coord').innerHTML=coords(here.c);
@@ -1321,6 +1472,7 @@ function setMarkers(){
  }
 }
 function hud(){
+ Pilot.update();
  const vis=showMarks&&!local&&!auto&&!selection&&!focus&&!moved;
  $('marks').hidden=!vis;
  if(vis)for(let j=0;j<markers.length;j++){
@@ -1342,7 +1494,7 @@ function hud(){
 }
 const modal=$('modal'),content=$('content');
 function openSheet(title,k){
- modal.classList.remove('fCompose','fPanel');content.onchange=null;
+ Pilot.cancel();modal.classList.remove('fCompose','fPanel');content.onchange=null;
  tipOff();keys.clear();touch=null;$('title').innerHTML=icon(k)+title;
  if(!modal.open)modal.showModal();content.scrollTop=0;
 }
@@ -1381,8 +1533,8 @@ function listPage(chart,tab=0){
 }
 function settings(){
  openSheet('設定と操作','settings');
- content.innerHTML='<h3>描画品質</h3>'+seg(['自動','低','標準','高'],quality+1)+'<p id="stat"></p><button id="toggle" class="row">惑星名の表示<span></span><b class="on">'+(showMarks?'オン':'オフ')+'</b></button><button class="row" id="toggleFlags">みんなの旗<span></span><b class="on">'+(Flags.hidden?'オフ':'オン')+'</b></button><p>発見記録の「自分の旗」で移動・共有・削除ができます。青いひし形が自分の印です。旗は1分に1本、最大30本まで立てられます。</p><p style="font-size:12px;color:#edcba6">ブラウザのデータを消すと、旗の管理権を失います。立てた旗はサーバーに残ります。</p><h3>フライト操作</h3><p>ドラッグで旋回、長押しで前進。光る星や惑星を選ぶと、ワープや接近ができます。惑星に近づいたら「低空飛行」で降下します。</p><p>漂流・巡航・ワープは速度の切替です。宇宙でワープを選んで前進を続けると、正面付近の星へ移ります。星図からも行き先を選べます。</p><p>低空では自動で前進します。＋と−で高度を調整し、太陽のボタンで昼夜を切り替えます。ガス惑星では雲の上を飛びます。</p><h3>キーボード</h3><p>W / S　前進・後退　　A / D　左右移動<br>Q / E　下降・上昇　　矢印　旋回<br>1 / 2 / 3　速度切替　　H　UI切替<br>P　写真を保存　　Esc　選択解除</p><p>UIを隠した後は画面をタップすると戻ります。写真はUIなしで保存されます。</p><p>'+(canSave?'このブラウザに最新の1,600件とブックマークを保存します。':'保存領域を利用できません。このタブ内でのみ記録します。')+'</p>';
- updateStat();content.onclick=e=>{let n=e.target.closest('[data-n]')?.dataset.n;if(n!=null){
+ content.innerHTML=Pilot.controls()+'<h3>描画品質</h3>'+seg(['自動','低','標準','高'],quality+1)+'<p id="stat"></p><button id="toggle" class="row">惑星名の表示<span></span><b class="on">'+(showMarks?'オン':'オフ')+'</b></button><button class="row" id="toggleFlags">みんなの旗<span></span><b class="on">'+(Flags.hidden?'オフ':'オン')+'</b></button><p>発見記録の「自分の旗」で移動・共有・削除ができます。青いひし形が自分の印です。旗は1分に1本、最大30本まで立てられます。</p><p style="font-size:12px;color:#edcba6">ブラウザのデータを消すと、旗の管理権を失います。立てた旗はサーバーに残ります。</p><h3>フライト操作</h3><p>スマホでは上の3方式から選べます。PCはマウスでドラッグして旋回、長押しで前進します。光る星や惑星を選ぶとワープや接近ができます。惑星に近づいたら「低空飛行」で降下します。</p><p>漂流・巡航・ワープは速度の切替です。宇宙でワープを選んで前進を続けると、正面付近の星へ移ります。星図からも行き先を選べます。</p><p>低空でも同じスマホ操作が使えます。PCの低空飛行では自動で前進します。＋と−で高度を調整し、太陽のボタンで昼夜を切り替えます。ガス惑星では雲の上を飛びます。</p><h3>キーボード</h3><p>W / S　前進・後退　　A / D　左右移動<br>Q / E　下降・上昇　　矢印　旋回<br>1 / 2 / 3　速度切替　　H　UI切替<br>P　写真を保存　　Esc　選択解除</p><p>UIを隠した後は画面をタップすると戻ります。写真はUIなしで保存されます。</p><p>'+(canSave?'このブラウザに最新の1,600件とブックマークを保存します。':'保存領域を利用できません。このタブ内でのみ記録します。')+'</p>';
+ Pilot.feedback();updateStat();content.onclick=e=>{if(Pilot.select(e))return;let n=e.target.closest('[data-n]')?.dataset.n;if(n!=null){
  quality=+n-1;tier=quality<0?3:quality*2+1;save();size();resetPerf();settings();
  }else if(e.target.closest('#toggleFlags')){Flags.setHidden(!Flags.hidden);settings()}else if(e.target.closest('#toggle')){showMarks=!showMarks;save();settings()}};
 }
@@ -1415,28 +1567,34 @@ function sound(){
  $('sound').innerHTML=icon(audible?'sound':'mute');$('sound').classList.toggle('on',audible);$('sound').setAttribute('aria-pressed',audible);
  }catch(e){toast('この端末では音声を利用できません')}
 }
-function clean(){document.body.classList.toggle('clean');tipOff()}
+function clean(){if(Pilot.style!=='C')Pilot.cancel();document.body.classList.toggle('clean');tipOff()}
 function mode(i){
  if(auto)return;
  if(i===2&&selection&&selection.i===-1){go(selection);return}
  sp=i;travel=0;tipOff();
  for(let j=0;j<3;j++){$('mode'+j).classList.toggle('active',sp===j);$('mode'+j).setAttribute('aria-pressed',sp===j)}
- if(!local)toast(['漂流','巡航','ワープ'][i]+'　長押しで前進',1400);
+ if(!local)toast(['漂流','巡航','ワープ'][i]+(Pilot.mobile?'':'　長押しで前進'),1400);
 }
 $('pin').onclick=()=>toggleBook(focus||system);$('sound').onclick=sound;
 $('action').onclick=()=>go(selection);$('cancel').onclick=()=>choose(null);
 $('book').onclick=()=>listPage(false);$('chart').onclick=()=>listPage(true);
 $('settings').onclick=settings;$('snap').onclick=()=>snap=true;$('hide').onclick=clean;
 $('close').onclick=()=>modal.close();modal.onclick=e=>{if(e.target===modal)modal.close()};
-for(let i=0;i<3;i++)$('mode'+i).onclick=()=>mode(i);
+for(let i=0;i<3;i++){
+ const btn=$('mode'+i);
+ btn.onclick=()=>mode(i);
+ btn.onpointerdown=e=>{if(!e.isPrimary&&e.pointerType==='touch'&&!btn.disabled){e.preventDefault();mode(i)}};
+}
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{
+ if(Pilot.startLook(e))return;
  if(!system||touch||!e.isPrimary||auto)return;
  cv.setPointerCapture(e.pointerId);
  let v=touch={x:e.clientX,y:e.clientY,id:e.pointerId,at:performance.now()};
  setTimeout(()=>{if(v===touch&&!v.drag){v.forward=true;tipOff()}},260);
 };
 cv.onpointermove=e=>{
+ if(touch?.screen){Pilot.moveLook(e);return}
  if(!touch||auto||touch.id!==e.pointerId)return;
  let dx=e.clientX-touch.x,dy=e.clientY-touch.y;
  if(!touch.drag&&len(dx,dy)<5)return;
@@ -1444,13 +1602,15 @@ cv.onpointermove=e=>{
  touch.x=e.clientX;touch.y=e.clientY;
 };
 cv.onpointerup=e=>{
+ if(touch?.screen){Pilot.endLook(e);return}
+ if(touch&&touch.id!==e.pointerId)return;
  let v=touch;touch=null;
  if(!v||v.drag||v.forward||auto)return;
  if(document.body.classList.contains('clean')){clean();return}
  if(Flags.hit(e.clientX,e.clientY))return;
  if(!local)choose(pointed(e.clientX/w,e.clientY/h));
 };
-cv.onpointercancel=()=>touch=null;
+cv.onpointercancel=cv.onlostpointercapture=e=>{if(touch?.screen)Pilot.endLook(e);else if(touch?.id===e.pointerId)touch=null};
 addEventListener('keydown',e=>{
  if(modal.open||e.altKey||e.ctrlKey||e.metaKey||!system)return;
  const k=e.key.toLowerCase();keys.add(k);
@@ -1462,7 +1622,205 @@ addEventListener('keydown',e=>{
  if('wasdqe'.includes(k))tipOff();
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>{keys.clear();touch=null;lift=0});
+addEventListener('blur',()=>{Pilot.cancel();keys.clear();touch=null;lift=0});
+
+// Touch input has three independent pointer lanes. None of them relies on
+// isPrimary, which changes with the order the fingers touch the glass.
+const Pilot=(()=>{
+ const pref='hoshiumi-controls-v13';
+ let old={};
+ try{old=JSON.parse(localStorage.getItem(pref))||{}}catch{}
+ let style=['A','B','C'].includes(old.mode)?old.mode:'A',sx=old.x===-1?-1:1,sy=old.y===-1?-1:1;
+ function saveControls(){try{localStorage.setItem(pref,JSON.stringify({mode:style,x:sx,y:sy}))}catch{}}
+ const input=$('throttle'),pad=$('stick'),thrust=$('thrust'),halt=$('halt'),knob=$('knob'),courseMark=$('course');
+ let mobile=false,padId=null,buttonId=null,sliderId=null,viewId=null,cx=0,cy=0,R=1,push=0,spin=0,power=.65;
+ let course=null,route=null;
+ const ui=['スティック','前進ボタン','自動巡航'];
+ const hint={A:'左で操縦<i>·</i>右で視点移動',B:'前進を押しながらドラッグで視点移動',C:'タップで進路を決定<i>·</i>ドラッグで見回す'};
+ const help={A:'左のスティックで前進・後退・旋回。右側をドラッグすると、飛びながら視点を動かせます。',B:'前進を押しながら、別の指で視点や速度を調整できます。ボタンを離すと停止します。',C:'タップした方向へ飛び続けます。ドラッグで見回しても進路は変わりません。停止ボタンで止まります。'};
+ const marks=[
+  '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="m9.5 6 2.5-2 2.5 2M9.5 18l2.5 2 2.5-2"/>',
+  '<path d="m5 12 7-7 7 7M5 19l7-7 7 7"/>',
+  '<path d="M20 3 4 11l7 2 2 7Z"/><path d="m6 17-3 3M7 14l-4 3M10 18l-3 3"/>'
+ ];
+ const pausedView=()=>document.body.classList.contains('clean');
+ function signs(){
+   document.body.dataset.drive=mobile?style:'';
+   $('pilot').hidden=!mobile||!!auto;
+   $('tip').innerHTML=mobile?hint[style]:'ドラッグで旋回<i>·</i>長押しで前進<i>·</i>星をタップして選択';
+   $('pilot').classList.toggle('moving',!!course);
+   halt.setAttribute('aria-disabled',String(!course));
+   if(!course)courseMark.toggleAttribute('hidden',true);
+ }
+ function configure(){
+   const active=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0||w<=980;
+   if(active!==mobile){cancel();mobile=active;signs();if(system)sync()}
+ }
+ function controls(){
+   let cards=ui.map((label,i)=>'<button data-pilot="'+('ABC'[i])+'" aria-pressed="'+(style==='ABC'[i])+'">'+iconPilot(i)+'<span>'+label+'</span></button>').join('');
+   function toggle(axis,value){
+     return '<div class="senses"><div><strong>'+(axis==='y'?'上下':'左右')+'</strong><small id="sense-'+axis+'"></small></div><div class="senseBtns">'+[1,-1].map(n=>'<button data-axis="'+axis+'" data-sign="'+n+'" aria-pressed="'+(n===value)+'">'+(n>0?'順':'逆')+'</button>').join('')+'</div></div>';
+   }
+   return '<section id="pilotSettings"><h3>スマホ操作</h3><div class="choosePilot">'+cards+'</div><p id="howPilot"></p><h3>視点の向き</h3>'+toggle('y',sy)+toggle('x',sx)+'</section>';
+ }
+ function iconPilot(i){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+marks[i]+'</svg>'}
+ function feedback(){
+   $('howPilot').textContent=help[style];
+   $('sense-y').textContent='上にスワイプで'+(sy===1?'上':'下')+'を向く';
+   $('sense-x').textContent='右にスワイプで'+(sx===1?'右':'左')+'を向く';
+ }
+ function select(e){
+   const target=e.target.closest('button[data-pilot],button[data-axis]');
+   if(!target)return false;
+   cancel();
+   const {pilot,axis,sign}=target.dataset;
+   if(pilot)style=pilot;else if(axis==='y')sy=Number(sign);else sx=Number(sign);
+   for(const b of target.parentElement.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===target));
+   feedback();saveControls();signs();return true;
+ }
+ function idle(){
+   if(mobile){vel=travel=0;if(local)paused=true}
+ }
+ function engaging(){
+   tipOff();
+   if(local){local.time=4;paused=false}
+ }
+ function disengageStick(){
+   padId=null;push=spin=0;knob.style.transform='';pad.classList.remove('on');
+   pad.setAttribute('aria-pressed','false');
+ }
+ function disengageButton(){
+   buttonId=null;thrust.classList.remove('pressed');thrust.setAttribute('aria-pressed','false');
+ }
+ function stop(){
+   course=route=null;idle();signs();
+ }
+ function cancel(){
+   if(mobile){
+     stopId=null;
+     touch=null;viewId=sliderId=null;lift=0;
+     disengageStick();disengageButton();stop();
+   }
+ }
+ function accept(e){
+   return mobile&&!auto&&system&&!modal.open&&!pausedView()&&e.button===0;
+ }
+ function axis(v){return Math.sign(v)*clamp((Math.abs(v)-.07)/.93)}
+ function tilt(e){
+   let x=(e.clientX-cx)/R,y=(e.clientY-cy)/R;
+   const d=Math.max(1,len(x,y));x/=d;y/=d;
+   push=-axis(y);spin=axis(x);
+   knob.style.transform='translate3d('+(x*R).toFixed(2)+'px,'+(y*R).toFixed(2)+'px,0)';
+ }
+ function bind(el,read,down,move,end){
+   el.onpointerdown=e=>{
+     if(read()!=null||!accept(e)||down(e)===false)return;
+     e.preventDefault();el.setPointerCapture(e.pointerId);
+   };
+   el.onpointermove=e=>{if(e.pointerId===read()){e.preventDefault();move(e)}};
+   const finish=e=>{if(e.pointerId===read())end()};
+   el.onpointercancel=el.onlostpointercapture=el.onpointerup=finish;
+   el.oncontextmenu=e=>e.preventDefault();
+ }
+ bind(pad,()=>padId,e=>{
+   if(style!=='A')return false;
+   padId=e.pointerId;engaging();
+   let r=pad.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;R=r.width*.333;
+   pad.classList.add('on');pad.setAttribute('aria-pressed','true');tilt(e);
+ },tilt,()=>{disengageStick();idle()});
+ bind(thrust,()=>buttonId,e=>{
+   if(style!=='B')return false;
+   buttonId=e.pointerId;engaging();thrust.classList.add('pressed');thrust.setAttribute('aria-pressed','true');
+ },()=>{},()=>{disengageButton();idle()});
+ function speed(){
+   const percent=Number(input.value);power=percent/100;
+   $('power').textContent=percent+'%';input.style.setProperty('--level',percent+'%');
+   input.setAttribute('aria-valuetext',percent+'%');
+   if(!power&&(course||buttonId!=null))idle();
+ }
+ function slide(e){
+   const r=input.getBoundingClientRect();
+   input.value=Math.round(100*clamp((e.clientX-r.left-10)/Math.max(1,r.width-20)));speed();
+ }
+ bind(input,()=>sliderId,e=>{sliderId=e.pointerId;slide(e)},slide,()=>{sliderId=null});
+ input.oninput=speed;speed();
+ halt.onclick=()=>{if(!auto&&course){stop();if(selection)choose(null);else sync()}};
+ // Tapping a control with a second finger must also work on browsers which
+ // only produce a compatibility click for the first pointer.
+ let stopId=null;
+ bind(halt,()=>stopId,e=>{stopId=e.pointerId;halt.onclick()},()=>{},()=>{stopId=null});
+ function markAt(x,y){
+   if($('marks').hidden)return null;
+   for(const m of markers)if(!m.el.hidden){
+     const r=m.el.getBoundingClientRect();
+     if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return m.o;
+   }
+   return null;
+ }
+ function setCourse(x,y,obj){
+   basis();
+   let ray;
+   if(local){
+     const f=ground.view.fy;
+     ray=norm([(x-.5)*2*f*Wpx/H,(.5-y)*2*f,1]);
+   }else ray=invProj((x-.5)*2*aspect*lens,(.5-y)*2*lens);
+   const dir=norm([0,1,2].map(i=>matrix[i]*ray[0]+matrix[3+i]*ray[1]+matrix[6+i]*ray[2]));
+   course={dir};
+   route=obj?.i===-1?obj:null;engaging();signs();
+   if(!local){
+     let mark=obj?.pos?obj:null;
+     if(!mark&&obj?.dir&&Number.isFinite(obj.x)&&len((obj.x-x)*w,(obj.y-y)*h)<14)mark=obj;
+     choose(mark);
+   }
+ }
+ function update(){
+   if(!course)return;
+   const d=course.dir;
+   const u=d[0]*matrix[0]+d[2]*matrix[2],v=d[0]*matrix[3]+d[1]*matrix[4]+d[2]*matrix[5],z=d[0]*matrix[6]+d[1]*matrix[7]+d[2]*matrix[8];
+   const scale=local?h/(2*ground.view.fy*Math.max(.01,z)):h/(lens*Math.max(.01,1+z));
+   const x=w*.5+u*scale,y=h*.5-v*scale;
+   const hide=z<0||x<12||x>w-12||y<12||y>h-12||!!selection;
+   courseMark.toggleAttribute('hidden',hide);
+   if(!hide)courseMark.style.transform='translate3d('+(x-17).toFixed(1)+'px,'+(y-17).toFixed(1)+'px,0)';
+ }
+ function startLook(e){
+   if(!mobile||e.pointerType==='mouse'&&w>980)return false;
+   if((!pausedView()&&!accept(e))||viewId!=null||touch)return true;
+   const rect=cv.getBoundingClientRect();
+   cv.setPointerCapture(e.pointerId);viewId=e.pointerId;
+   touch={x:e.clientX,y:e.clientY,id:viewId,screen:true,canPan:style!=='A'||e.clientX-rect.left>=w/2,at:performance.now()};
+   return true;
+ }
+ function moveLook(e){
+   if(e.pointerId!==viewId||!touch||!touch.screen||auto)return;
+   let dx=e.clientX-touch.x,dy=e.clientY-touch.y;
+   if(!touch.drag&&len(dx,dy)<5)return;
+   touch.drag=true;tipOff();
+   if(touch.canPan){
+     if(local)local.time=4;
+     const gain=2*lens/h;
+     yaw+=sx*dx*gain;pitch=clamp(pitch-sy*dy*gain,-1.49,1.49);
+   }
+   touch.x=e.clientX;touch.y=e.clientY;
+ }
+ function endLook(e){
+   if(e.pointerId!==viewId)return;
+   const v=touch;viewId=null;touch=null;
+   if(!v||e.type!=='pointerup'||v.drag||auto||modal.open)return;
+   if(pausedView()){clean();return}
+   if(Flags.hit(e.clientX,e.clientY))return;
+   const r=cv.getBoundingClientRect();
+   const x=(e.clientX-r.left)/w,y=(e.clientY-r.top)/h;
+   let label=local?null:markAt(e.clientX,e.clientY);
+   const obj=local?null:label||pointed(x,y);
+   if(style==='C')setCourse(label?obj.x:x,label?obj.y:y,obj);
+   else if(!local)choose(obj);
+ }
+ return {configure,signs,cancel,controls,select,feedback,update,startLook,moveLook,endLook,
+  get mobile(){return mobile},get style(){return style},get spin(){return spin},get course(){return course},get route(){return route},
+  get active(){return !!(padId!=null||buttonId!=null||course)},
+  get forward(){return style==='A'?push:style==='B'?(buttonId==null?0:power):course?power:0}};
+})();
 
 const FLAG_MOTIFS=['軌道リング','彗星の尾','星屑の渦','惑星と輪','波紋','結晶','星座つなぎ','光の放射'];
 const FLAG_COLORS=['星雲の紫','深海の青','夕焼けの橙','桜桃','翡翠','金砂','氷白','真紅'];
@@ -2498,14 +2856,37 @@ function snapLocal(){
  space.capture()
 }
 let frozen=false,oldWidth=0,oldHeight=0;
+// A restored WebAPK window may still report its previous innerWidth during
+// decoding. Use the laid-out canvas itself as the viewport authority.
+let viewportDirty=true,settle=8,knownDpr=0;
+function invalidateView(){
+ viewportDirty=true;settle=8;
+}
+function syncView(force=false){
+ const r=cv.getBoundingClientRect();
+ if(!r.width||!r.height){viewportDirty=true;return false}
+ const changed=w!==r.width||h!==r.height;
+ if(changed||force||knownDpr!==devicePixelRatio||viewportDirty){
+   size();knownDpr=devicePixelRatio;
+   gl.viewport(0,0,Wpx,H);
+   if(system&&changed&&!moved&&!auto&&!local&&!focus){layout(system);projectAll()}
+   Pilot.configure();
+ }
+ viewportDirty=false;
+ if(settle>0)settle--;
+ return true;
+}
 function render(ts){
+ if((viewportDirty||settle>0||knownDpr!==devicePixelRatio||frame%60===0)&&!syncView()){
+   requestAnimationFrame(render);return;
+ }
  let dt=last?clamp((ts-last)/1000,0,.16):0;last=ts;
  if(modal.open&&frozen&&oldWidth===Wpx&&oldHeight===H&&!snap){requestAnimationFrame(render);return}
  if(frozen&&!modal.open)resetPerf();
  frozen=modal.open;oldWidth=Wpx;oldHeight=H;
  if(!modal.open){T+=dt;if(auto)updateAuto(dt);else fly(dt)}
  if(quality<0){
-  if(!auto&&!local&&!touch&&!keys.size&&Math.abs(vel)<.001&&!selection)still+=dt;else still=0;
+  if(!auto&&!local&&!touch&&!Pilot.active&&!keys.size&&Math.abs(vel)<.001&&!selection)still+=dt;else still=0;
   if(stillDetail!==(still>1.25&&w>810)){
     stillDetail=still>1.25&&w>810;size();
   }
@@ -2537,15 +2918,24 @@ async function init(){
  size();
  const images=await Promise.all(assets.map(async src=>{let im=new Image;im.src=src;await im.decode();return im}));
  space=makeSpace(gl,images);assets.length=0;
+ await new Promise(requestAnimationFrame);
+ syncView(true);
  visit([12,-4,37]);
  ground=makeGround(gl);Flags.boot();$('hud').inert=false;
  if(gl.getError()!==gl.NO_ERROR)console.warn('GL initialization warning');
  requestAnimationFrame(render);
 }
-addEventListener('resize',()=>{size();if(!moved&&!auto&&!local&&system)layout(system)});
+for(const event of ['resize','orientationchange','pageshow','fullscreenchange'])addEventListener(event,invalidateView);
+window.visualViewport?.addEventListener('resize',invalidateView);
+window.visualViewport?.addEventListener('scroll',invalidateView);
+screen.orientation?.addEventListener?.('change',invalidateView);
+matchMedia('(display-mode: standalone)').addEventListener?.('change',invalidateView);
+const canvasWatcher=typeof ResizeObserver==='function'?new ResizeObserver(invalidateView):null;
+canvasWatcher?.observe(cv);
+addEventListener('pagehide',()=>Pilot.cancel());
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('描画を再開しています',10000)});
 cv.addEventListener('webglcontextrestored',()=>location.reload());
-document.addEventListener('visibilitychange',()=>{last=0;resetPerf();if(audio&&audible)document.hidden?audio.suspend():audio.resume()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)Pilot.cancel();invalidateView();last=0;resetPerf();if(audio&&audible)document.hidden?audio.suspend():audio.resume()});
 init().catch(fatal);
 
 </script><!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "0295f94ef5e640a3aa1f90f1f0764e6b"}'></script><!-- End Cloudflare Web Analytics -->
