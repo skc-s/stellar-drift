@@ -2,7 +2,7 @@
 // 星海ドリフト service worker
 // ページ読み込みは network-first（短いタイムアウトでキャッシュへ）、
 // 静的アセットは stale-while-revalidate。旗API（別オリジン）と非GETは一切キャッシュしない。
-const CACHE = 'stellar-drift-v1.3.0';
+const CACHE = 'stellar-drift-v1.4.0';
 const ASSETS = [
   './',
   './index.html',

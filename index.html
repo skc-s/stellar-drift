@@ -227,7 +227,13 @@ input{border-radius:12px;padding:14px 9px;background:#081022;border:1px solid va
 #pilot{inset:0;pointer-events:none}
 #stick,#engine{position:absolute;bottom:calc(var(--y) + env(safe-area-inset-bottom) + 78px)}
 #stick,#thrust,#halt,#throttle{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#stick{left:calc(var(--pad) + env(safe-area-inset-left));width:clamp(124px,30vw,145px);aspect-ratio:1;border-radius:50%;color:#c8f0ff;background:radial-gradient(#0e304764 14%,#09193588 58%,#10284840);box-shadow:inset 0 0 20px #08192d40,0 5px 20px #02091822}
+#stick{left:calc(max(32px,var(--pad)) + env(safe-area-inset-left));width:clamp(124px,30vw,145px);aspect-ratio:1;border-radius:50%;color:#c8f0ff;background:radial-gradient(#0e304764 14%,#09193588 58%,#10284840);box-shadow:inset 0 0 20px #08192d40,0 5px 20px #02091822}
+/* Fixed legends around the pad. Neither text nor arrows catch a pointer. */
+#stick > *{pointer-events:none}
+.stick-key{position:absolute;white-space:nowrap;font-size:clamp(10px,2.7vw,11px);font-weight:500;line-height:1.15;letter-spacing:.05em;color:rgb(209 239 255 / .81);text-shadow:0 1px 3px #000c,0 0 7px #030c1c}
+.north,.south{left:50%;transform:translateX(-50%)}
+.west,.east{top:50%;transform:translateY(-50%)}
+.north{bottom:100%}.south{top:100%}.west{right:100%}.east{left:100%}
 #stick svg{width:100%;height:100%;stroke-width:1.15;filter:drop-shadow(0px 1px 3px #001130cc)}
 #stick:active,#thrust:active,#halt:active{transform:none}
 #knob{position:absolute;left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:radial-gradient(ellipse at 38% 23%,#6398bcd9,#255579cf 50%,#0b2746ef 90%);box-shadow:inset 0 1px 5px #ebffff52,0 3px 12px #0009,0 0 20px #78d9ff3d;border:1px solid #b9efffcb;will-change:transform}
@@ -279,7 +285,7 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
  body[data-drive="A"] .aux{bottom:calc(100% + 181px)}
  body[data-drive] #tip{bottom:calc(100% + 112px)}
  body[data-drive="A"] #tip{bottom:calc(100% + 100px);right:0;left:auto;transform:none;font-size:12px}
- body[data-drive="B"] .links,body[data-drive="C"] .links{left:calc(var(--pad) + env(safe-area-inset-left));right:auto}
+ body[data-drive="C"] .links{left:calc(var(--pad) + env(safe-area-inset-left));right:auto}
  body[data-drive="B"] #engine,body[data-drive="C"] #engine{bottom:calc(var(--y) + env(safe-area-inset-bottom) + 73px)}
  body[data-drive] #selection{max-width:98%}
 }
@@ -304,7 +310,7 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
  .tools{right:calc(89px + env(safe-area-inset-right));gap:4px}
  .tools .round{width:40px;height:40px}
  .brand{gap:6px}.brand strong{font-size:15px}.brand small{font-size:6px}.brand svg{width:32px}
- #stick{width:121px}body[data-drive="A"] .aux{bottom:calc(100% + 155px)}
+ #stick{width:121px}body[data-drive="A"] .aux{bottom:calc(100% + 165px)}
 }
 @media(min-width:841px){
  body[data-drive]:not([data-drive=""]) #tip{font-size:12px}
@@ -319,10 +325,10 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
  #engine{gap:6px}.lever{width:calc(100vw - 248px)}
  #thrust,#halt{width:62px;height:62px}
  body[data-drive="A"] #tip{font-size:10px}
- #stick{width:109px}
+ #stick{width:109px;left:calc(28px + env(safe-area-inset-left))}
 }
 @media(max-height:630px) and (max-width:840px){
- #stick{width:105px}body[data-drive="A"] .aux{bottom:calc(100% + 136px)}
+ #stick{width:105px}body[data-drive="A"] .aux{bottom:calc(100% + 148px)}
  .brand{display:none}body[data-drive] .here{top:calc(5px + env(safe-area-inset-top))}
  body[data-drive] .links{bottom:calc(var(--y) + env(safe-area-inset-bottom) + 73px)}
 }
@@ -330,7 +336,8 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
  body[data-drive] .drive{width:min(308px,44vw);bottom:calc(5px + env(safe-area-inset-bottom))}
  body[data-drive] .links{bottom:calc(11px + env(safe-area-inset-bottom));right:var(--pad);left:auto}
  body[data-drive] #engine,body[data-drive] #stick{bottom:calc(79px + env(safe-area-inset-bottom))}
- body[data-drive] .aux,body[data-drive="A"] .aux{bottom:calc(100% + 130px)}
+ body[data-drive] .aux{bottom:calc(100% + 130px)}
+ body[data-drive="A"] .aux{bottom:calc(100% + 146px)}
 }
 @media(min-width:351px) and (max-width:840px) and (min-height:631px){
  body[data-drive="A"] #flight:has(>#home:only-child){left:auto;right:0;bottom:calc(100% + 88px);transform:none}
@@ -339,11 +346,49 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
  body[data-drive="B"] .links .pill,body[data-drive="C"] .links .pill{min-width:47px}
 }
 
+/* B uses the left thumb. C keeps its original stop button and slider. */
+body[data-drive="B"] #engine{
+ left:calc(var(--pad) + env(safe-area-inset-left));right:auto;
+ max-width:calc(50% - var(--pad) - env(safe-area-inset-left) - 2px);
+}
+body[data-drive="B"] #thrust{order:-1}
+body[data-drive="B"] .lever{min-width:0}
+@media(max-width:550px){
+ body[data-drive="B"] .lever{width:154px}
+}
+@media(max-width:379px){
+ body[data-drive="B"] .lever label{left:8px;right:8px}
+ body[data-drive="B"] #power{font-size:12px}
+ body[data-drive="B"] #throttle{left:5px;width:calc(100% - 10px)}
+}
+/* Allow for the longer 30/30 counter on a compact screen. */
+@media(max-width:410px){
+ body[data-drive="B"] #engine{
+  --reserved:184px;
+  max-width:min(calc(50% - var(--pad) - env(safe-area-inset-left) - 2px),calc(100% - var(--pad)*2 - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--reserved)));
+ }
+}
+@media(max-width:379px){
+ body[data-drive="B"] #engine{--reserved:175px}
+}
+@media(max-width:350px){
+ body:is([data-drive="A"],[data-drive="B"]) .links{gap:3px}
+ body:is([data-drive="A"],[data-drive="B"]) .links .pill,
+ body:is([data-drive="A"],[data-drive="B"]) #flagBtn{min-width:44px;padding:0 2px}
+ body[data-drive="B"] #engine{--reserved:159px}
+ body[data-drive="A"] #stick{width:100px}
+}
+/* On wide layouts the return and altitude controls share the same row. */
+@media(min-width:841px){
+ body[data-drive="B"] #engine{max-width:calc(50% - var(--pad) - env(safe-area-inset-left) - 182px)}
+}
+
 #storeLink{position:fixed;z-index:6;left:calc(var(--pad) + env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 132px);display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--plate);border:1px solid var(--stroke);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#cfedff;font-size:11px;letter-spacing:.08em;text-decoration:none;transition:opacity .3s}#storeLink svg{width:14px;height:14px}#storeLink:focus-visible{outline:2px solid var(--ice);outline-offset:3px}.clean #storeLink{opacity:0;visibility:hidden;pointer-events:none}@media(min-width:551px){#storeLink{top:calc(var(--y) + env(safe-area-inset-top) + 70px)}}</style></head>
 <body>
 <svg id="defs" style="position:absolute;width:0;height:0" aria-hidden="true"><defs></defs></svg>
 <canvas id="space" tabindex="0" aria-label="宇宙飛行画面"></canvas><canvas id="flags" hidden></canvas><div class="veil"></div>
 <div id="hud" inert>
+<a id="storeLink" href="https://skc-s.github.io/Free-App-Store/" aria-label="Free App Store（ストア）へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.2-4h13.6L20 9M4 9v10h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M9.5 19v-5h5v5"/></svg>ストア</a>
 <div class="brand">
 <svg viewBox="0 0 56 56"><g transform="rotate(-33 28 28)"><ellipse rx="28" ry="9.3" cx="28" cy="28" stroke-width="1.35"/><path d="M6 22Q28 13 50 22" stroke-width="1"/></g><path d="M28 3C30 22 32 25 45 28C32 30 30 34 28 52C26 34 24 30 11 28C24 25 26 22 28 3" stroke="none" fill="currentColor"/><circle cx="45" cy="8" r="2" fill="white" stroke="none"/></svg>
 <div><strong>星海ドリフト</strong><small>STELLAR DRIFT</small></div></div>
@@ -366,6 +411,10 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
    <path d="M42 8a55 55 0 0 1 36 0M42 112a55 55 0 0 0 36 0" stroke="#8be5fd" stroke-width="1.6"/>
    <path d="m54 21 6-5 6 5M54 99l6 5 6-5M21 54l-5 6 5 6m78-12 5 6-5 6" stroke-width="2.2"/>
   </svg>
+  <span class="stick-key north" aria-hidden="true">前進</span>
+  <span class="stick-key south" aria-hidden="true">後退</span>
+  <span class="stick-key west" aria-hidden="true">旋回</span>
+  <span class="stick-key east" aria-hidden="true">旋回</span>
   <span id="knob"></span>
  </button>
  <div id="engine">
@@ -384,7 +433,6 @@ body[data-drive]:not([data-drive=""]) #tip{font-size:11.5px;letter-spacing:.025e
 
 <div class="glass" id="notice" hidden role="status"></div>
 </div>
-<a id="storeLink" href="https://skc-s.github.io/Free-App-Store/" aria-label="Free App Store（ストア）へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.2-4h13.6L20 9M4 9v10h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M9.5 19v-5h5v5"/></svg>ストア</a>
 <dialog id="modal"><div id="sheet"><header><h2 id="title"></h2><button id="close" class="plain" aria-label="閉じる"></button></header><div id="content"></div></div></dialog>
 <div id="fatal" hidden>描画を開始できませんでした。<br>WebGL 2 対応のブラウザで開いてください。</div>
 <script>
